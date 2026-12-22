@@ -5,6 +5,9 @@ on:
     branches: [ telrei ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,3 +32,20 @@ jobs:
           name: telrei-android-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # Telrei: post the newest test build as one public download link
+      - name: Publish test build download
+        if: github.ref == 'refs/heads/telrei'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*arm64*.apk 2>/dev/null | head -n 1)
+          if [ -z "$APK" ]; then APK=$(ls -S app/build/outputs/apk/debug/*.apk | head -n 1); fi
+          cp "$APK" Telrei-Android-test.apk
+          gh release delete test-build --cleanup-tag --yes || true
+          sleep 5
+          gh release create test-build Telrei-Android-test.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Telrei Android test build" \
+            --notes "Newest test build of the Telrei Android app (commit $GITHUB_SHA). This is a test build: remove the older Telrei app from the phone before installing a newer one. Source code is in this repository under the GPLv3 license."
