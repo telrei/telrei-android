@@ -326,9 +326,28 @@ class CoreContext
             Log.i(
                 "$TAG Call [${call.remoteAddress.asStringUriOnly()}] state changed [$currentState]"
             )
+            // Telrei: a page or bell that was answered automatically plays on the speaker with the mic muted
+            val telreiCallId = call.callLog.callId.orEmpty()
+            if (telreiPageCallId.isNotEmpty() && telreiPageCallId == telreiCallId) {
+                if (currentState == Call.State.Connected || currentState == Call.State.StreamsRunning) {
+                    call.microphoneMuted = true
+                    val pageSpeaker = core.audioDevices.find { it.type == AudioDevice.Type.Speaker }
+                    if (pageSpeaker != null && call.outputAudioDevice?.type != AudioDevice.Type.Speaker) {
+                        Log.i("$TAG Telrei page: routing audio to speaker [${pageSpeaker.id}]")
+                        call.outputAudioDevice = pageSpeaker
+                    }
+                } else if (currentState == Call.State.End || currentState == Call.State.Error || currentState == Call.State.Released) {
+                    telreiPageCallId = ""
+                }
+            }
+
             when (currentState) {
                 Call.State.IncomingReceived -> {
-                    if (corePreferences.autoAnswerEnabled) {
+                    if (isTelreiPage(call) && core.callsNb <= 1) {
+                        Log.i("$TAG Telrei page detected, answering it automatically")
+                        telreiPageCallId = telreiCallId
+                        answerCall(call, true)
+                    } else if (corePreferences.autoAnswerEnabled) {
                         val autoAnswerDelay = corePreferences.autoAnswerDelay
                         if (autoAnswerDelay == 0) {
                             Log.w("$TAG Auto answering call immediately")
@@ -1127,6 +1146,22 @@ class CoreContext
     @WorkerThread
     fun showSwitchCameraButton(): Boolean {
         return core.isVideoCaptureEnabled && core.videoDevicesList.size > 2 // Count StaticImage camera
+    }
+
+    // Telrei: call id of the page or bell currently being played, empty when there is none
+    private var telreiPageCallId: String = ""
+
+    // Telrei: the phone system marks pages and bells with an auto answer header
+    @WorkerThread
+    private fun isTelreiPage(call: Call): Boolean {
+        val params = call.remoteParams ?: return false
+        val callInfo = params.getCustomHeader("Call-Info").orEmpty().lowercase()
+        val alertInfo = params.getCustomHeader("Alert-Info").orEmpty().lowercase()
+        return callInfo.contains("answer-after") ||
+            alertInfo.contains("auto answer") ||
+            alertInfo.contains("autoanswer") ||
+            alertInfo.contains("auto-answer") ||
+            alertInfo.contains("ring answer")
     }
 
     @WorkerThread
