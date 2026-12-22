@@ -162,7 +162,10 @@ class ThirdPartySipAccountLoginFragment : GenericFragment() {
     }
 
     private fun goBack() {
-        findNavController().popBackStack()
+        // Telrei: this is the first screen now, so going back leaves the sign-in
+        if (!findNavController().popBackStack()) {
+            requireActivity().finish()
+        }
     }
 
     private fun showOutboundProxyInfoDialog() {

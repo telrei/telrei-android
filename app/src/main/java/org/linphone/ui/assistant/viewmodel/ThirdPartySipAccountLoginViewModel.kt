@@ -32,10 +32,12 @@ import org.linphone.core.AuthInfo
 import org.linphone.core.Core
 import org.linphone.core.CoreListenerStub
 import org.linphone.core.Factory
+import org.linphone.core.MediaEncryption
 import org.linphone.core.Reason
 import org.linphone.core.RegistrationState
 import org.linphone.core.TransportType
 import org.linphone.core.tools.Log
+import org.linphone.telrei.TelreiServerLookup
 import org.linphone.ui.GenericViewModel
 import org.linphone.utils.AppUtils
 import org.linphone.utils.Event
@@ -170,140 +172,97 @@ class ThirdPartySipAccountLoginViewModel
 
     @UiThread
     fun login() {
-        coreContext.postOnCoreThread { core ->
-            core.loadConfigFromXml(corePreferences.thirdPartyDefaultValuesPath)
-
-            // Remove sip: or sips: in front of domain, just in case...
-            val domainValue = domain.value.orEmpty().trim()
-            val domainWithoutSip = if (domainValue.startsWith("sip:")) {
-                domainValue.substring("sip:".length)
-            } else if (domainValue.startsWith("sips:")) {
-                domainValue.substring("sips:".length)
-            } else {
-                domainValue
-            }
-            val domainAddress = Factory.instance().createAddress("sip:$domainWithoutSip")
-            val port = domainAddress?.port ?: -1
-            if (port != -1) {
-                Log.w("$TAG It seems a port [$port] was set in the domain [$domainValue], removing it from SIP identity but setting it to proxy server URI")
-            }
-            val domain = domainAddress?.domain ?: domainWithoutSip
-
-            // Allow to enter SIP identity instead of simply username
-            // in case identity domain doesn't match proxy domain
-            var user = username.value.orEmpty().trim()
-            if (user.startsWith("sip:")) {
-                user = user.substring("sip:".length)
-            } else if (user.startsWith("sips:")) {
-                user = user.substring("sips:".length)
-            }
-            if (user.contains("@")) {
-                user = user.split("@")[0]
-            }
-
-            val userId = authId.value.orEmpty().trim()
-
-            Log.i("$TAG Parsed username is [$user], user ID [$userId] and domain [$domain]")
-            val identity = "sip:$user@$domain"
-            val identityAddress = Factory.instance().createAddress(identity)
-            if (identityAddress == null) {
-                Log.e("$TAG Can't parse [$identity] as Address!")
-                showRedToast(R.string.assistant_login_cant_parse_address_toast, R.drawable.warning_circle)
-                return@postOnCoreThread
-            }
-            Log.i("$TAG Computed SIP identity is [${identityAddress.asStringUriOnly()}]")
-
-            val accounts = core.accountList
-            val found = accounts.find {
-                it.params.identityAddress?.weakEqual(identityAddress) == true
-            }
-            if (found != null) {
-                Log.w("$TAG An account with the same identity address [${found.params.identityAddress?.asStringUriOnly()}] already exists, do not add it again!")
-                showRedToast(R.string.assistant_account_login_already_connected_error, R.drawable.warning_circle)
-                return@postOnCoreThread
-            }
-
-            newlyCreatedAuthInfo = Factory.instance().createAuthInfo(
-                user,
-                userId,
-                password.value.orEmpty().trim(),
-                null,
-                null,
-                domainAddress?.domain ?: domainValue
-            )
-            core.addAuthInfo(newlyCreatedAuthInfo)
-
-            val accountParams = core.createAccountParams()
-
-            if (displayName.value.orEmpty().isNotEmpty()) {
-                identityAddress.displayName = displayName.value.orEmpty().trim()
-            }
-            accountParams.identityAddress = identityAddress
-
-            val outboundProxyValue = outboundProxy.value.orEmpty().trim()
-            val outboundProxyAddress = if (outboundProxyValue.isNotEmpty()) {
-                val server = if (outboundProxyValue.startsWith("sip:") || outboundProxyValue.startsWith("sips:")) {
-                    outboundProxyValue
-                } else {
-                    "sip:$outboundProxyValue"
-                }
-                Factory.instance().createAddress(server)
-            } else {
-                null
-            }
-            if (outboundProxyAddress != null) {
-                outboundProxyAddress.transport = when (transport.value.orEmpty().trim()) {
-                    TransportType.Tcp.name.uppercase(Locale.getDefault()) -> TransportType.Tcp
-                    TransportType.Tls.name.uppercase(Locale.getDefault()) -> TransportType.Tls
-                    else -> TransportType.Udp
-                }
-                Log.i("$TAG Created outbound proxy server SIP address [${outboundProxyAddress.asStringUriOnly()}]")
-                accountParams.routesAddresses = arrayOf(outboundProxyAddress)
-            }
-
-            val proxyServerValue = proxy.value.orEmpty().trim()
-            val proxyServerAddress = if (proxyServerValue.isNotEmpty()) {
-                val server = if (proxyServerValue.startsWith("sip:")) {
-                    proxyServerValue
-                } else {
-                    "sip:$proxyServerValue"
-                }
-                Factory.instance().createAddress(server)
-            } else {
-                outboundProxyAddress ?: domainAddress ?: Factory.instance().createAddress("sip:$domainWithoutSip")
-            }
-            proxyServerAddress?.transport = when (transport.value.orEmpty().trim()) {
-                TransportType.Tcp.name.uppercase(Locale.getDefault()) -> TransportType.Tcp
-                TransportType.Tls.name.uppercase(Locale.getDefault()) -> TransportType.Tls
-                else -> TransportType.Udp
-            }
-            Log.i("$TAG Created proxy server SIP address [${proxyServerAddress?.asStringUriOnly()}]")
-            accountParams.serverAddress = proxyServerAddress
-            Log.i("$TAG Is outbound proxy enabled ? [${accountParams.isOutboundProxyEnabled}]")
-
-            val prefix = internationalPrefix.value.orEmpty().trim()
-            val isoCountryCode = internationalPrefixIsoCountryCode.value.orEmpty()
-            if (prefix.isNotEmpty()) {
-                val prefixDigits = if (prefix.startsWith("+")) {
-                    prefix.substring(1)
-                } else {
-                    prefix
-                }
-                if (prefixDigits.isNotEmpty()) {
-                    Log.i(
-                        "$TAG Setting international prefix [$prefixDigits]($isoCountryCode) in account params"
-                    )
-                    accountParams.internationalPrefix = prefixDigits
-                    accountParams.internationalPrefixIsoCountryCode = isoCountryCode
-                }
-            }
-
-            newlyCreatedAccount = core.createAccount(accountParams)
-
-            registrationInProgress.postValue(true)
-            core.addListener(coreListener)
-            core.addAccount(newlyCreatedAccount)
+        // Telrei: the client only types the domain, DNS says which server it lives on
+        val typedDomain = TelreiServerLookup.clean(domain.value.orEmpty())
+        var user = username.value.orEmpty().trim()
+        if (user.startsWith("sips:")) {
+            user = user.substring("sips:".length)
+        } else if (user.startsWith("sip:")) {
+            user = user.substring("sip:".length)
         }
+        if (user.contains("@")) {
+            user = user.split("@")[0]
+        }
+        val pwd = password.value.orEmpty().trim()
+
+        registrationInProgress.value = true
+        Thread {
+            val server = TelreiServerLookup.find(coreContext.context, typedDomain)
+            if (server == null) {
+                registrationInProgress.postValue(false)
+                accountLoginErrorEvent.postValue(
+                    Event(AppUtils.getString(R.string.telrei_domain_not_found))
+                )
+                return@Thread
+            }
+            coreContext.postOnCoreThread { core ->
+                loginOnServer(core, user, pwd, typedDomain, server)
+            }
+        }.start()
+    }
+
+    @WorkerThread
+    private fun loginOnServer(
+        core: Core,
+        user: String,
+        pwd: String,
+        domain: String,
+        server: TelreiServerLookup.Server
+    ) {
+        core.loadConfigFromXml(corePreferences.thirdPartyDefaultValuesPath)
+
+        // Telrei is encrypted only: TLS for signaling, SRTP for audio
+        core.mediaEncryption = MediaEncryption.SRTP
+        core.isMediaEncryptionMandatory = true
+
+        val identity = "sip:$user@$domain"
+        val identityAddress = Factory.instance().createAddress(identity)
+        if (identityAddress == null) {
+            Log.e("$TAG Can't parse [$identity] as Address!")
+            registrationInProgress.postValue(false)
+            showRedToast(R.string.assistant_login_cant_parse_address_toast, R.drawable.warning_circle)
+            return
+        }
+        Log.i("$TAG Computed SIP identity is [${identityAddress.asStringUriOnly()}]")
+
+        val found = core.accountList.find {
+            it.params.identityAddress?.weakEqual(identityAddress) == true
+        }
+        if (found != null) {
+            Log.w("$TAG An account with the same identity address already exists, do not add it again!")
+            registrationInProgress.postValue(false)
+            showRedToast(R.string.assistant_account_login_already_connected_error, R.drawable.warning_circle)
+            return
+        }
+
+        val serverAddress = TelreiServerLookup.createServerAddress(server)
+        if (serverAddress == null) {
+            Log.e("$TAG Can't create server address for [${server.host}:${server.port}]")
+            registrationInProgress.postValue(false)
+            showRedToast(R.string.assistant_login_cant_parse_address_toast, R.drawable.warning_circle)
+            return
+        }
+        Log.i("$TAG Telrei server for [$domain] is [${serverAddress.asStringUriOnly()}]")
+
+        newlyCreatedAuthInfo = Factory.instance().createAuthInfo(
+            user,
+            "",
+            pwd,
+            null,
+            null,
+            domain
+        )
+        core.addAuthInfo(newlyCreatedAuthInfo)
+
+        val accountParams = core.createAccountParams()
+        accountParams.identityAddress = identityAddress
+        accountParams.serverAddress = serverAddress
+        accountParams.routesAddresses = arrayOf(serverAddress)
+
+        newlyCreatedAccount = core.createAccount(accountParams)
+
+        core.addListener(coreListener)
+        core.addAccount(newlyCreatedAccount)
     }
 
     @UiThread

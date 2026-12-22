@@ -63,7 +63,7 @@ class CorePreferences
 
     @get:AnyThread @set:WorkerThread
     var firstLaunch: Boolean
-        get() = config.getBool("app", "first_6.0_launch", true)
+        get() = config.getBool("app", "first_6.0_launch", false) // Telrei: no Linphone welcome pages
         set(value) {
             config.setBool("app", "first_6.0_launch", value)
         }
@@ -105,7 +105,7 @@ class CorePreferences
 
     @get:AnyThread @set:WorkerThread
     var keepServiceAlive: Boolean
-        get() = config.getBool("app", "keep_service_alive", false)
+        get() = config.getBool("app", "keep_service_alive", true) // Telrei: stay connected so calls ring
         set(value) {
             config.setBool("app", "keep_service_alive", value)
         }
@@ -327,7 +327,7 @@ class CorePreferences
     var darkMode: Int
         get() {
             if (!darkModeAllowed) return 0
-            return config.getInt("app", "dark_mode", -1)
+            return config.getInt("app", "dark_mode", 1) // Telrei: navy look by default
         }
         set(value) {
             config.setInt("app", "dark_mode", value)

@@ -84,7 +84,7 @@
                     android:layout_marginEnd="16dp"
                     android:layout_marginTop="16dp"
                     android:labelFor="@id/username"
-                    android:text="@{@string/username + `*`}"
+                    android:text="@string/telrei_extension"
                     app:layout_constraintVertical_chainStyle="packed"
                     app:layout_constraintTop_toBottomOf="@id/title"
                     app:layout_constraintBottom_toTopOf="@id/username"
@@ -104,7 +104,7 @@
                     android:textColor="?attr/color_main2_600"
                     android:background="@drawable/edit_text_background"
                     android:inputType="text"
-                    android:hint="@string/username"
+                    android:hint="@string/telrei_extension"
                     app:layout_constraintWidth_max="@dimen/button_max_width"
                     app:layout_constraintTop_toBottomOf="@id/username_label"
                     app:layout_constraintBottom_toTopOf="@id/password_label"
@@ -120,7 +120,7 @@
                     android:layout_marginEnd="16dp"
                     android:layout_marginTop="16dp"
                     android:labelFor="@id/password"
-                    android:text="@{@string/password + `*`}"
+                    android:text="@string/password"
                     app:layout_constraintTop_toBottomOf="@id/username"
                     app:layout_constraintBottom_toTopOf="@id/password"
                     app:layout_constraintStart_toStartOf="@id/password"/>
@@ -169,7 +169,7 @@
                     android:layout_marginStart="16dp"
                     android:layout_marginEnd="16dp"
                     android:labelFor="@id/domain"
-                    android:text="@{@string/sip_address_domain + `*`, default=`Domain*`}"
+                    android:text="@string/telrei_domain"
                     app:layout_constraintTop_toBottomOf="@id/password"
                     app:layout_constraintBottom_toTopOf="@id/domain"
                     app:layout_constraintStart_toStartOf="@id/domain"/>
@@ -188,7 +188,7 @@
                     android:textColor="?attr/color_main2_600"
                     android:background="@drawable/edit_text_background"
                     android:inputType="text|textUri"
-                    android:hint="@string/sip_address_domain"
+                    android:hint="@string/telrei_domain_hint"
                     app:layout_constraintWidth_max="@dimen/text_input_max_width"
                     app:layout_constraintTop_toBottomOf="@id/domain_label"
                     app:layout_constraintBottom_toTopOf="@id/display_name_label"
@@ -198,6 +198,7 @@
                 <androidx.appcompat.widget.AppCompatTextView
                     style="@style/header_style"
                     android:id="@+id/display_name_label"
+                    android:visibility="gone"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
@@ -212,6 +213,7 @@
                 <androidx.appcompat.widget.AppCompatEditText
                     style="@style/default_text_style"
                     android:id="@+id/display_name"
+                    android:visibility="gone"
                     android:layout_width="0dp"
                     android:layout_height="50dp"
                     android:layout_marginStart="16dp"
@@ -233,6 +235,7 @@
                 <androidx.appcompat.widget.AppCompatTextView
                     style="@style/header_style"
                     android:id="@+id/transport_label"
+                    android:visibility="gone"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
@@ -247,6 +250,7 @@
                 <androidx.appcompat.widget.AppCompatSpinner
                     style="@style/default_text_style"
                     android:id="@+id/transport"
+                    android:visibility="gone"
                     android:layout_width="0dp"
                     android:layout_height="50dp"
                     android:layout_marginStart="16dp"
@@ -265,6 +269,7 @@
 
                 <ImageView
                     android:id="@+id/transport_caret"
+                    android:visibility="gone"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="20dp"
@@ -296,6 +301,7 @@
                     style="@style/section_header_style"
                     android:onClick="@{() -> viewModel.toggleAdvancedSettingsExpand()}"
                     android:id="@+id/advanced_settings"
+                    android:visibility="gone"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="20dp"

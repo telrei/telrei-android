@@ -53,4 +53,10 @@ lime_update_threshold=86400
 [alerts]
 alerts_enabled=1
 
+[ui]
+assistant_go_directly_to_third_party_sip_account_login=1
+assistant_hide_create_account=1
+assistant_disable_qr_code=1
+assistant_third_party_sip_account_transport=tls
+
 ## End of factory rc

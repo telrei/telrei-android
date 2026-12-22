@@ -716,6 +716,8 @@ class CoreContext
     @WorkerThread
     fun onCoreStarted() {
         Log.i("$TAG Core started, updating configuration if required")
+        // Telrei: check with DNS whether a client domain was moved to another server
+        org.linphone.telrei.TelreiServerLookup.refreshAccounts()
         core.videoCodecPriorityPolicy = CodecPriorityPolicy.Auto
 
         // Set in the Core the list of directories from which it is allowed to delete a file related to a chat message

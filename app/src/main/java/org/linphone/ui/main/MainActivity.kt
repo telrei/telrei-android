@@ -77,6 +77,7 @@ import org.linphone.utils.FileUtils
 import org.linphone.utils.LinphoneUtils
 import androidx.core.content.edit
 import org.linphone.ui.sso.SingleSignOnActivity
+import org.linphone.telrei.TelreiBackground
 
 @UiThread
 class MainActivity : GenericActivity() {
@@ -469,6 +470,11 @@ class MainActivity : GenericActivity() {
                     } catch (ise: IllegalStateException) {
                         Log.e("$TAG Can't start activity: $ise")
                     }
+                }
+            } else {
+                // Telrei: ask Android to let the app stay awake, so calls ring in the background
+                coreContext.postOnMainThread {
+                    TelreiBackground.check(this)
                 }
             }
         }

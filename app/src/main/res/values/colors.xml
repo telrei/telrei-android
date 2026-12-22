@@ -7,11 +7,11 @@
     <color name="shadow">#10000000</color>
     <color name="vu_meter">#3CFFFFFF</color>
 
-    <color name="background_color_dark_mode">#191919</color>
-    <color name="background_color_alt_dark_mode">#303030</color>
+    <color name="background_color_dark_mode">#0A1C40</color>
+    <color name="background_color_alt_dark_mode">#12284F</color>
 
-    <color name="orange_main_100">#FFEACB</color>
-    <color name="orange_main_500">#FF5E00</color>
+    <color name="orange_main_100">#D6E9FF</color><!-- Telrei light blue -->
+    <color name="orange_main_500">#1677E0</color><!-- Telrei blue -->
     <color name="telrei_navy">#0A1C40</color>
 
     <color name="gray_main2_100">#EEF6F8</color>
