@@ -132,6 +132,11 @@ class ThirdPartySipAccountLoginViewModel
                     Log.e("$TAG Account failed to REGISTER [$message], removing it")
                     core.removeAuthInfo(newlyCreatedAuthInfo)
                     core.removeAccount(newlyCreatedAccount)
+                    forgetSavedPasswords(
+                        core,
+                        newlyCreatedAuthInfo.username.orEmpty(),
+                        newlyCreatedAuthInfo.domain.orEmpty()
+                    )
                 }
             }
         }
@@ -202,6 +207,23 @@ class ThirdPartySipAccountLoginViewModel
         }.start()
     }
 
+    /**
+     * Telrei: removes every saved password for this extension. Once a server has answered, the SDK
+     * can keep an entry with the realm filled in, and it prefers that one over a newer entry.
+     */
+    @WorkerThread
+    private fun forgetSavedPasswords(core: Core, user: String, domain: String) {
+        for (authInfo in core.authInfoList) {
+            val sameUser = authInfo.username.orEmpty() == user
+            val sameDomain = authInfo.domain.orEmpty().equals(domain, ignoreCase = true) ||
+                authInfo.realm.orEmpty().equals(domain, ignoreCase = true)
+            if (sameUser && sameDomain) {
+                Log.w("$TAG Removing a saved password left for extension [$user] on [$domain]")
+                core.removeAuthInfo(authInfo)
+            }
+        }
+    }
+
     @WorkerThread
     private fun loginOnServer(
         core: Core,
@@ -244,6 +266,9 @@ class ThirdPartySipAccountLoginViewModel
             return
         }
         Log.i("$TAG Telrei server for [$domain] is [${serverAddress.asStringUriOnly()}]")
+
+        // Telrei: always use the password that was just entered, never one left from an earlier try
+        forgetSavedPasswords(core, user, domain)
 
         newlyCreatedAuthInfo = Factory.instance().createAuthInfo(
             user,
