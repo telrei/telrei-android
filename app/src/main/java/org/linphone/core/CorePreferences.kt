@@ -335,8 +335,9 @@ class CorePreferences
 
     // Allows to make screenshots
     @get:AnyThread @set:WorkerThread
+    // Telrei: screenshots are allowed unless the user turns the protection on in Settings, Security
     var enableSecureMode: Boolean
-        get() = config.getBool("ui", "enable_secure_mode", true)
+        get() = config.getBool("ui", "enable_secure_mode", false)
         set(value) {
             config.setBool("ui", "enable_secure_mode", value)
         }
