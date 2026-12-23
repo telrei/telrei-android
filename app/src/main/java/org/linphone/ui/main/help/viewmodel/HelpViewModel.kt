@@ -24,6 +24,7 @@ import androidx.annotation.WorkerThread
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseApp
+import java.io.File
 import kotlinx.coroutines.launch
 import org.linphone.BuildConfig
 import org.linphone.LinphoneApplication.Companion.coreContext
@@ -123,22 +124,6 @@ class HelpViewModel
                 }
             }
         }
-
-        @WorkerThread
-        override fun onLogCollectionUploadStateChanged(
-            core: Core,
-            state: Core.LogCollectionUploadState,
-            info: String
-        ) {
-            Log.i("$TAG Logs upload state changed [$state]")
-            if (state == Core.LogCollectionUploadState.Delivered) {
-                logsUploadInProgress.postValue(false)
-                uploadDebugLogsFinishedEvent.postValue(Event(info))
-            } else if (state == Core.LogCollectionUploadState.NotDelivered) {
-                logsUploadInProgress.postValue(false)
-                uploadDebugLogsErrorEvent.postValue(Event(true))
-            }
-        }
     }
 
     init {
@@ -173,7 +158,8 @@ class HelpViewModel
             printLogsInLogcat.postValue(corePreferences.printLogsInLogcat)
             developerSettingsEnabled.postValue(corePreferences.showDeveloperSettings)
             checkUpdateAvailable.postValue(corePreferences.checkForUpdateServerUrl.isNotEmpty())
-            uploadLogsAvailable.postValue(!core.logCollectionUploadServerUrl.isNullOrEmpty())
+            // Telrei: logs are shared from the phone by the user, no upload server is needed
+            uploadLogsAvailable.postValue(true)
         }
     }
 
@@ -224,9 +210,17 @@ class HelpViewModel
     @UiThread
     fun shareLogs() {
         coreContext.postOnCoreThread { core ->
-            Log.i("$TAG Uploading debug logs for sharing")
+            // Telrei: nothing is uploaded, the compressed file is handed to the app the user picks
+            Log.i("$TAG Preparing debug logs file for sharing")
             logsUploadInProgress.postValue(true)
-            core.uploadLogCollection()
+            val path = core.compressLogCollection()
+            logsUploadInProgress.postValue(false)
+            if (path.isNotEmpty() && File(path).exists()) {
+                uploadDebugLogsFinishedEvent.postValue(Event(path))
+            } else {
+                Log.e("$TAG Compressed logs file wasn't created")
+                uploadDebugLogsErrorEvent.postValue(Event(true))
+            }
         }
     }
 

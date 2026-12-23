@@ -797,17 +797,23 @@ class CoreContext
                 }
             }
 
-            if (core.logCollectionUploadServerUrl.isNullOrEmpty()) {
-                Log.w("$TAG Logs sharing server URL not set, fixing that")
-                core.logCollectionUploadServerUrl = "https://files.linphone.org/http-file-transfer-server/hft.php"
-            }
-
             corePreferences.linphoneConfigurationVersion = currentVersion
             Log.w(
                 "$TAG Core configuration updated to version [${corePreferences.linphoneConfigurationVersion}]"
             )
         } else {
             Log.i("$TAG No configuration migration required")
+        }
+
+        // Telrei: debug logs and files must never be uploaded to Linphone's servers.
+        // Runs at every start so phones that already saved the old address are fixed too.
+        if (core.logCollectionUploadServerUrl.orEmpty().contains("linphone.org")) {
+            Log.w("$TAG Removing Linphone's logs upload server")
+            core.logCollectionUploadServerUrl = ""
+        }
+        if (core.fileTransferServer.orEmpty().contains("linphone.org")) {
+            Log.w("$TAG Removing Linphone's file transfer server")
+            core.fileTransferServer = ""
         }
 
         if (core.defaultAccount == null) {
@@ -1370,17 +1376,6 @@ class CoreContext
         // Add that flag back, was disabled for a time during dev process
         Log.i("$TAG Enabling hiding empty chat rooms")
         core.config.setBool("misc", "hide_empty_chat_rooms", true)
-
-        // Replace old URLs by new ones
-        if (corePreferences.checkForUpdateServerUrl == "https://www.linphone.org/releases") {
-            corePreferences.checkForUpdateServerUrl = "https://download.linphone.org/releases"
-        }
-        if (core.fileTransferServer == "https://www.linphone.org:444/lft.php") {
-            core.fileTransferServer = "https://files.linphone.org/http-file-transfer-server/hft.php"
-        }
-        if (core.logCollectionUploadServerUrl == "https://www.linphone.org:444/lft.php") {
-            core.logCollectionUploadServerUrl = "https://files.linphone.org/http-file-transfer-server/hft.php"
-        }
 
         Log.i("$TAG IMDN threshold set to 1 (meaning only sender will receive delivery & read notifications)")
         core.imdnToEverybodyThreshold = 1

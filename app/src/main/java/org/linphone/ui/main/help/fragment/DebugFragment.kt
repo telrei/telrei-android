@@ -20,18 +20,20 @@
 package org.linphone.ui.main.help.fragment
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
+import java.io.File
 import org.linphone.R
 import org.linphone.core.tools.Log
 import org.linphone.databinding.HelpDebugFragmentBinding
 import org.linphone.ui.GenericActivity
-import org.linphone.ui.assistant.AssistantActivity
 import org.linphone.ui.fileviewer.FileViewerActivity
 import org.linphone.ui.main.MainActivity
 import org.linphone.ui.main.fragment.GenericMainFragment
@@ -88,12 +90,13 @@ class DebugFragment : GenericMainFragment() {
         }
 
         viewModel.uploadDebugLogsFinishedEvent.observe(viewLifecycleOwner) {
-            it.consume { url ->
-                if (requireActivity() is AssistantActivity) {
-                    AppUtils.copyToClipboard(requireContext(), "Logs upload URL", url)
-                    return@consume
-                }
-
+            it.consume { path ->
+                // Telrei: share the logs file itself, only with the app the user chooses
+                val publicUri = FileProvider.getUriForFile(
+                    requireContext(),
+                    getString(R.string.file_provider),
+                    File(path)
+                )
                 val appName = requireContext().getString(R.string.app_name)
                 val intent = Intent(Intent.ACTION_SEND)
                 intent.putExtra(
@@ -105,8 +108,10 @@ class DebugFragment : GenericMainFragment() {
                     )
                 )
                 intent.putExtra(Intent.EXTRA_SUBJECT, "$appName Logs")
-                intent.putExtra(Intent.EXTRA_TEXT, url)
-                intent.type = "text/plain"
+                intent.putExtra(Intent.EXTRA_STREAM, publicUri)
+                intent.clipData = ClipData.newRawUri(null, publicUri)
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                intent.type = "application/gzip"
 
                 try {
                     requireContext().startActivity(

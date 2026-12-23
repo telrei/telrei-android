@@ -83,7 +83,7 @@ try {
 }
 // Telrei: the version people see is Telrei's own, not the Linphone base version
 val telreiVersionName = "1.0.0"
-val telreiVersionCode = 602013 // must go up by one for every upload to Google Play
+val telreiVersionCode = 602014 // must go up by one for every upload to Google Play
 gitVersion = telreiVersionName
 println("Telrei version: $gitVersion (code $telreiVersionCode)")
 
