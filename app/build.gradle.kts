@@ -183,7 +183,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.getByName("release")
+            // Telrei: sign only when the upload keystore is present (it is supplied at build time, never stored in this repository)
+            if (signingConfigs.getByName("release").storeFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
 
             val appVersion = gitVersion
             val appBranch = gitBranch

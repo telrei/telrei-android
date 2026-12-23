@@ -27,6 +27,33 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
+      # Telrei: Google Play bundle. The upload keystore comes from repository secrets and is never committed.
+      - name: Prepare upload keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > app/telrei-upload.keystore
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=telrei-upload\nstoreFile=telrei-upload.keystore\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > keystore.properties
+            echo "Upload keystore is present: the bundle will be signed."
+          else
+            echo "No upload keystore secrets: the bundle will be built unsigned."
+          fi
+
+      - name: Build Google Play bundle
+        run: ./gradlew --no-daemon bundleRelease
+
+      - name: Remove keystore from the build machine
+        if: always()
+        run: rm -f app/telrei-upload.keystore && git checkout -- keystore.properties
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telrei-android-play-bundle
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         with:
           name: telrei-android-debug-apk
@@ -49,3 +76,12 @@ jobs:
             --prerelease \
             --title "Telrei Android test build" \
             --notes "Newest test build of the Telrei Android app (commit $GITHUB_SHA). This is a test build: remove the older Telrei app from the phone before installing a newer one. Source code is in this repository under the GPLv3 license."
+
+      - name: Publish Google Play bundle download
+        if: github.ref == 'refs/heads/telrei'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          AAB=$(ls app/build/outputs/bundle/release/*.aab | head -n 1)
+          cp "$AAB" Telrei-Android-play.aab
+          gh release upload test-build Telrei-Android-play.aab --clobber
