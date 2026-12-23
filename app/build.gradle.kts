@@ -81,7 +81,11 @@ try {
 } catch (e: Exception) {
     println("Git not found [$e], using $gitVersion")
 }
-println("Computed git version: $gitVersion")
+// Telrei: the version people see is Telrei's own, not the Linphone base version
+val telreiVersionName = "1.0.0"
+val telreiVersionCode = 602013 // must go up by one for every upload to Google Play
+gitVersion = telreiVersionName
+println("Telrei version: $gitVersion (code $telreiVersionCode)")
 
 configurations {
     implementation { isCanBeResolved = true }
@@ -106,8 +110,8 @@ android {
         applicationId = packageName
         minSdk = 28 // Android 9 (Pie)
         targetSdk = 37 // Android 17 (Cinnamon Bun)
-        versionCode = 602012 // 6.02.012
-        versionName = "6.2.12"
+        versionCode = telreiVersionCode
+        versionName = telreiVersionName
 
         manifestPlaceholders["appAuthRedirectScheme"] = packageName
 
