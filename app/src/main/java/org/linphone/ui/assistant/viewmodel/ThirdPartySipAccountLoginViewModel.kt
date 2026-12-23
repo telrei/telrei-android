@@ -174,7 +174,7 @@ class ThirdPartySipAccountLoginViewModel
     fun login() {
         // Telrei: the client only types the domain, DNS says which server it lives on
         val typedDomain = TelreiServerLookup.clean(domain.value.orEmpty())
-        var user = username.value.orEmpty().trim()
+        var user = TelreiServerLookup.stripInvisible(username.value.orEmpty())
         if (user.startsWith("sips:")) {
             user = user.substring("sips:".length)
         } else if (user.startsWith("sip:")) {
@@ -183,7 +183,8 @@ class ThirdPartySipAccountLoginViewModel
         if (user.contains("@")) {
             user = user.split("@")[0]
         }
-        val pwd = password.value.orEmpty().trim()
+        // Pasted or typed text can carry spaces or characters nobody can see, even in the middle
+        val pwd = TelreiServerLookup.stripInvisible(password.value.orEmpty())
 
         registrationInProgress.value = true
         Thread {

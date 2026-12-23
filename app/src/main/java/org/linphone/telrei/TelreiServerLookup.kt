@@ -68,9 +68,21 @@ object TelreiServerLookup {
         val port: Int
     )
 
+    /**
+     * Removes every space, line break and invisible character, wherever it is in the text.
+     * Extensions, domains and Telrei passwords never contain any.
+     */
+    @AnyThread
+    fun stripInvisible(raw: String): String {
+        return raw.filterNot {
+            it.isWhitespace() || it.category == CharCategory.FORMAT ||
+                it.category == CharCategory.CONTROL || it == '\u2800' || it == '\u3164'
+        }
+    }
+
     @AnyThread
     fun clean(raw: String): String {
-        var value = raw.trim().lowercase(Locale.US)
+        var value = stripInvisible(raw).lowercase(Locale.US)
         if (value.startsWith("sips:")) value = value.substring(5)
         if (value.startsWith("sip:")) value = value.substring(4)
         if (value.contains("@")) value = value.substringAfter("@")
