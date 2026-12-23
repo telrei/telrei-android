@@ -36,7 +36,6 @@ import org.linphone.core.Factory
 import org.linphone.core.VersionUpdateCheckResult
 import org.linphone.core.tools.Log
 import org.linphone.ui.GenericViewModel
-import org.linphone.utils.AppUtils
 import org.linphone.utils.Event
 import org.linphone.utils.FileUtils
 
@@ -130,10 +129,8 @@ class HelpViewModel
         val currentVersion = BuildConfig.VERSION_NAME
         version.value = currentVersion
 
-        val versionCode = BuildConfig.VERSION_CODE
-        val appGitDescribe = AppUtils.getString(R.string.linphone_app_version)
-        val appBranch = AppUtils.getString(R.string.linphone_app_branch)
-        appVersion.value = "$versionCode - $appGitDescribe ($appBranch)"
+        // Telrei: only the version people know, not the internal Google Play counter
+        appVersion.value = currentVersion
 
         sdkVersion.value = coreContext.sdkVersion
         logsUploadInProgress.value = false
