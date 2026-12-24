@@ -364,16 +364,7 @@ class CallActivity : GenericActivity() {
             showRedToast(getString(message), icon)
         }
 
-        if (ActivityCompat.checkSelfPermission(
-                this,
-                Manifest.permission.CAMERA
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            Log.e("$TAG CAMERA permission isn't granted")
-            val message = R.string.call_camera_permission_not_granted_toast
-            val icon = R.drawable.warning_circle
-            showRedToast(getString(message), icon)
-        }
+        // Telrei: voice only for now, so a missing camera permission is normal and must not show a warning
     }
 
     override fun onResume() {
