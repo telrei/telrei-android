@@ -727,6 +727,12 @@ class CoreContext
             Log.w("$TAG Set account [${firstAccount?.params?.identityAddress?.asStringUriOnly()}] as default")
         }
 
+        // Telrei: voice only for now, no video calls and no file transfer
+        core.isVideoCaptureEnabled = false
+        core.isVideoDisplayEnabled = false
+        core.fileTransferServer = ""
+        core.maxSizeForAutoDownloadIncomingFiles = -1
+
         computeUserAgent()
         Log.i("$TAG Core has been configured with user-agent [${core.userAgent}], starting it")
         core.start()

@@ -35,7 +35,6 @@ class Api37Compatibility {
                 Manifest.permission.POST_NOTIFICATIONS,
                 Manifest.permission.READ_CONTACTS,
                 Manifest.permission.RECORD_AUDIO,
-                Manifest.permission.CAMERA,
                 Manifest.permission.ACCESS_LOCAL_NETWORK
             )
         }
