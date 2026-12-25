@@ -82,8 +82,8 @@ try {
     println("Git not found [$e], using $gitVersion")
 }
 // Telrei: the version people see is Telrei's own, not the Linphone base version
-val telreiVersionName = "1.0.6"
-val telreiVersionCode = 602018 // internal counter Google Play requires, never shown in the app; must go up by one for every upload
+val telreiVersionName = "1.0.7"
+val telreiVersionCode = 602019 // internal counter Google Play requires, never shown in the app; must go up by one for every upload
 gitVersion = telreiVersionName
 println("Telrei version: $gitVersion (code $telreiVersionCode)")
 

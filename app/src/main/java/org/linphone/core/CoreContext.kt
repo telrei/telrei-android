@@ -205,6 +205,19 @@ class CoreContext
 
     private val coreListener = object : CoreListenerStub() {
         @WorkerThread
+        override fun onAccountRegistrationStateChanged(
+            core: Core,
+            account: Account,
+            state: RegistrationState?,
+            message: String
+        ) {
+            // Telrei: load the company directory as soon as the extension is connected
+            if (state == RegistrationState.Ok) {
+                org.linphone.telrei.TelreiDirectory.onRegistered(core, account)
+            }
+        }
+
+        @WorkerThread
         override fun onDefaultAccountChanged(core: Core, account: Account?) {
             defaultAccountHasVideoConferenceFactoryUri = account?.params?.audioVideoConferenceFactoryAddress != null
 
@@ -583,6 +596,7 @@ class CoreContext
 
         @WorkerThread
         override fun onAccountRemoved(core: Core, account: Account) {
+            org.linphone.telrei.TelreiDirectory.onAccountRemoved(core)
             if (core.globalState != GlobalState.On) return
 
             Log.i("$TAG Account [${account.params.identityAddress?.asStringUriOnly()}] removed, clearing auth request dialog if needed")

@@ -52,7 +52,7 @@ class ContactAvatarModel
 
     val isStored = friend.inList()
 
-    val isReadOnly = friend.isReadOnly
+    val isReadOnly = friend.isReadOnly || org.linphone.telrei.TelreiDirectory.owns(friend)
 
     val isNative = !friend.nativeUri.isNullOrEmpty()
 

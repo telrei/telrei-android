@@ -320,7 +320,7 @@ class ContactViewModel
         // Do not show edit contact button for contacts not stored in a FriendList or
         // if they are in a temporary one (for example if they are from a remote directory such as LDAP or CardDAV)
         isStored.postValue(!coreContext.contactsManager.isContactTemporary(friend))
-        isReadOnly.postValue(friend.isReadOnly)
+        isReadOnly.postValue(friend.isReadOnly || org.linphone.telrei.TelreiDirectory.owns(friend))
         isNative.postValue(!friend.nativeUri.isNullOrEmpty())
 
         contact.value?.destroy()

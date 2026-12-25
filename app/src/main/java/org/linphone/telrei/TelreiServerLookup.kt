@@ -91,6 +91,9 @@ object TelreiServerLookup {
     }
 
     @AnyThread
+    fun isTelreiHost(host: String): Boolean = allowed(host)
+
+    @AnyThread
     private fun allowed(host: String): Boolean {
         return host.endsWith(ALLOWED_SUFFIX) && host.length > ALLOWED_SUFFIX.length
     }
