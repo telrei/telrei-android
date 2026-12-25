@@ -47,6 +47,9 @@ object TelreiDirectory {
     private const val PATH = "/app/telrei_directory/directory.php"
     private const val MIN_SECONDS_BETWEEN_LOADS = 600L
 
+    private const val FIRST_RETRY_MS = 30000L
+    private const val MAX_RETRIES = 6
+
     private val lastTries = hashMapOf<String, Long>()
 
     private class Request(val key: String, val domain: String, val url: String)
@@ -58,18 +61,31 @@ object TelreiDirectory {
     /** Call when an account is registered. */
     @WorkerThread
     fun onRegistered(core: Core, account: Account) {
-        val request = prepare(core, account) ?: return
+        val key = keyOf(account)
         val now = System.currentTimeMillis() / 1000
-        val last = lastTries[request.key]
+        val last = lastTries[key]
         if (last != null && now - last in 0 until MIN_SECONDS_BETWEEN_LOADS) return
-        lastTries[request.key] = now
+        lastTries[key] = now
+        load(core, account, 0)
+    }
 
+    @WorkerThread
+    private fun load(core: Core, account: Account, retries: Int) {
+        val request = prepare(core, account) ?: return
         Thread {
-            val people = load(request)
+            val people = download(request)
             if (people != null) {
                 coreContext.postOnCoreThread { readyCore ->
                     apply(readyCore, request.domain, people)
                 }
+            } else if (retries < MAX_RETRIES) {
+                // 30 seconds, then 1, 2, 4, 8 and 16 minutes
+                coreContext.postOnCoreThreadDelayed({ readyCore ->
+                    val same = readyCore.accountList.find { keyOf(it) == request.key }
+                    if (readyCore.globalState == GlobalState.On && same != null) {
+                        load(readyCore, same, retries + 1)
+                    }
+                }, FIRST_RETRY_MS shl retries)
             }
         }.start()
     }
@@ -89,6 +105,10 @@ object TelreiDirectory {
             }
         }
         if (changed) coreContext.contactsManager.notifyContactsListChanged()
+    }
+
+    private fun keyOf(account: Account): String {
+        return account.params.identityAddress?.username.orEmpty().lowercase(Locale.US) + "@" + domainOf(account)
     }
 
     private fun domainOf(account: Account): String {
@@ -144,7 +164,7 @@ object TelreiDirectory {
 
     /** Extension to name, or null when the server didn't give a usable answer. */
     @WorkerThread
-    private fun load(request: Request): Map<String, String>? {
+    private fun download(request: Request): Map<String, String>? {
         var connection: HttpURLConnection? = null
         try {
             connection = URL(request.url).openConnection() as HttpURLConnection

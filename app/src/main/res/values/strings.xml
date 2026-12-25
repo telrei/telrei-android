@@ -165,6 +165,9 @@
     <string name="telrei_domain">Domain</string>
     <string name="telrei_domain_hint">yourcompany.telrei.com</string>
     <string name="telrei_domain_not_found">We could not find that domain. Please check the spelling and your internet connection, or contact support@telrei.com.</string>
+    <string name="telrei_call_link_title">Call with Telrei?</string>
+    <string name="telrei_call_link_call">Call</string>
+    <string name="telrei_call_link_cancel">Cancel</string>
     <string name="telrei_battery_title">Keep Telrei ringing</string>
     <string name="telrei_battery_message">Android can put apps to sleep to save battery, and then calls do not ring. Allow Telrei to keep running in the background so you never miss a call.</string>
     <string name="telrei_battery_allow">Allow</string>

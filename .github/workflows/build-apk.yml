@@ -42,7 +42,7 @@ jobs:
           fi
 
       - name: Build Google Play bundle
-        run: ./gradlew --no-daemon bundleRelease
+        run: ./gradlew --no-daemon bundleRelease assembleRelease
 
       - name: Remove keystore from the build machine
         if: always()
@@ -66,8 +66,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=$(ls app/build/outputs/apk/debug/*arm64*.apk 2>/dev/null | head -n 1)
-          if [ -z "$APK" ]; then APK=$(ls -S app/build/outputs/apk/debug/*.apk | head -n 1); fi
+          # The signed release build: not open for debugging, and always signed with the same key so it updates in place
+          APK=$(ls -S app/build/outputs/apk/release/*.apk | grep -v unsigned | head -n 1)
+          test -n "$APK"
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -n 1)/apksigner verify --print-certs "$APK"
           cp "$APK" Telrei-Android-test.apk
           gh release delete test-build --cleanup-tag --yes || true
           sleep 5
@@ -75,7 +77,7 @@ jobs:
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Telrei Android test build" \
-            --notes "Newest test build of the Telrei Android app (commit $GITHUB_SHA). This is a test build: remove the older Telrei app from the phone before installing a newer one. Source code is in this repository under the GPLv3 license."
+            --notes "Newest test build of the Telrei Android app (commit $GITHUB_SHA). This is a test build. If the phone says the app was not installed, remove the older Telrei app first. Source code is in this repository under the GPLv3 license."
 
       - name: Publish Google Play bundle download
         if: github.ref == 'refs/heads/telrei'

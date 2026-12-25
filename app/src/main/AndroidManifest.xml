@@ -51,7 +51,7 @@
 
     <application
         android:name=".LinphoneApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -113,7 +113,6 @@
                 <data android:scheme="sips-linphone" />
                 <data android:scheme="linphone-sip" />
                 <data android:scheme="linphone-sips" />
-                <data android:scheme="linphone-config" />
             </intent-filter>
 
         </activity>

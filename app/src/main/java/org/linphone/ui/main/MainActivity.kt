@@ -19,6 +19,7 @@
  */
 package org.linphone.ui.main
 
+import android.app.AlertDialog
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Dialog
@@ -61,6 +62,7 @@ import org.linphone.LinphoneApplication.Companion.coreContext
 import org.linphone.LinphoneApplication.Companion.corePreferences
 import org.linphone.R
 import org.linphone.compatibility.Compatibility
+import org.linphone.core.Address
 import org.linphone.core.tools.Log
 import org.linphone.databinding.MainActivityBinding
 import org.linphone.ui.GenericActivity
@@ -93,6 +95,8 @@ class MainActivity : GenericActivity() {
         const val ARGUMENTS_CHAT = "Chat"
         const val ARGUMENTS_CONVERSATION_ID = "ConversationId"
     }
+
+    private var callFromLinkDialog: AlertDialog? = null
 
     private lateinit var binding: MainActivityBinding
 
@@ -599,7 +603,8 @@ class MainActivity : GenericActivity() {
             Intent.ACTION_VIEW -> {
                 val uri = intent.data?.toString() ?: ""
                 if (uri.startsWith("linphone-config:")) {
-                    handleConfigIntent(uri)
+                    // Telrei: a link must never be able to change the app's settings
+                    Log.e("$TAG Configuration links are not allowed, ignoring it")
                 } else {
                     handleCallIntent(intent)
                 }
@@ -789,6 +794,25 @@ class MainActivity : GenericActivity() {
         return null
     }
 
+    // Telrei: a web page or another app must never be able to place a call by itself
+    @UiThread
+    private fun askBeforeCalling(address: Address, shown: String) {
+        if (isFinishing || isDestroyed) return
+        callFromLinkDialog?.dismiss()
+        callFromLinkDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.telrei_call_link_title)
+            .setMessage(shown)
+            .setNegativeButton(R.string.telrei_call_link_cancel, null)
+            .setPositiveButton(R.string.telrei_call_link_call) { _, _ ->
+                coreContext.postOnCoreThread {
+                    Log.i("$TAG User confirmed the call asked by a link or another app")
+                    coreContext.startAudioCall(address, skipNetworkReachabilityTest = true)
+                }
+            }
+            .setOnDismissListener { callFromLinkDialog = null }
+            .show()
+    }
+
     private fun handleCallIntent(intent: Intent) {
         val uri = intent.data?.toString()
         if (uri.isNullOrEmpty()) {
@@ -814,27 +838,16 @@ class MainActivity : GenericActivity() {
             )
             Log.i("$TAG Interpreted SIP URI is [${address?.asStringUriOnly()}]")
             if (address != null) {
-                // Skip network reachability test, this code will be called too soon
-                coreContext.startAudioCall(address, skipNetworkReachabilityTest = true)
+                // Telrei: links and other apps can ask for a call, only the user can start it
+                val shown = if (address.domain == LinphoneUtils.getDefaultAccount()?.params?.domain) {
+                    address.username ?: address.asStringUriOnly()
+                } else {
+                    address.asStringUriOnly()
+                }
+                coreContext.postOnMainThread {
+                    askBeforeCalling(address, shown)
+                }
             }
-        }
-    }
-
-    private fun handleConfigIntent(uri: String) {
-        Log.i("$TAG Trying to parse config intent [$uri] as remote provisioning URL")
-        val url = LinphoneUtils.getRemoteProvisioningUrlFromUri(uri)
-        if (url == null) {
-            Log.e("$TAG Couldn't parse URI [$uri] into a valid remote provisioning URL, aborting")
-            return
-        }
-
-        coreContext.postOnCoreThread { core ->
-            core.provisioningUri = url
-            Log.w("$TAG Remote provisioning URL set to [$url], restarting Core now")
-            core.stop()
-            Log.i("$TAG Core has been stopped, let's restart it")
-            core.start()
-            Log.i("$TAG Core has been restarted")
         }
     }
 
