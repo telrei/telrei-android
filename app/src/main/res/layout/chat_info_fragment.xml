@@ -206,7 +206,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@{viewModel.avatarModel.lastPresenceInfo, default=@string/contact_presence_status_online}"
-                        android:textColor="@{viewModel.avatarModel.presenceStatus == ConsolidatedPresence.Online ? @color/success_500 : @color/warning_600, default=@color/success_500}"
+                        android:textColor="@{viewModel.avatarModel.presenceStatus == ConsolidatedPresence.Online ? @color/success_500 : viewModel.avatarModel.presenceStatus == ConsolidatedPresence.DoNotDisturb ? @color/danger_500 : @color/warning_600, default=@color/success_500}"
                         android:textSize="14sp"
                         android:visibility="@{viewModel.isGroup || viewModel.avatarModel.presenceStatus == ConsolidatedPresence.Offline ? View.GONE : View.VISIBLE, default=gone}"
                         app:layout_constraintEnd_toEndOf="parent"

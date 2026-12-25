@@ -545,6 +545,8 @@
     <string name="contact_dialog_pick_phone_number_or_sip_address_title">Choose a number or a SIP address</string>
 
     <string name="contact_presence_status_online">Online</string>
+    <string name="telrei_status_on_a_call">On a call</string>
+    <string name="telrei_status_ringing">Ringing</string>
     <string name="contact_presence_status_was_online_on">Online on %s</string>
     <string name="contact_presence_status_was_online_today_at">Online today at %s</string>
     <string name="contact_presence_status_was_online_yesterday_at">Online yesterday at %s</string>

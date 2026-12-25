@@ -975,9 +975,15 @@ class CoreContext
         }, delay)
     }
 
+    @AnyThread
+    fun isAppInForeground(): Boolean = activityMonitor.isInForeground()
+
     @UiThread
     fun onForeground() {
         postOnCoreThread {
+            // Telrei: the lights next to the company contacts are refreshed while the app is open
+            org.linphone.telrei.TelreiDirectory.onForeground(core)
+
             // We can't rely on defaultAccount?.params?.isPublishEnabled
             // as it will be modified by the SDK when changing the presence status
             if (corePreferences.publishPresence) {

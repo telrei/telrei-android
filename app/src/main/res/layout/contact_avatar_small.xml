@@ -45,7 +45,7 @@
             android:layout_marginEnd="1dp"
             android:background="@drawable/led_background"
             android:padding="1dp"
-            android:contentDescription="@{model.presenceStatus == ConsolidatedPresence.Online ? @string/content_description_contact_online : @string/content_description_contact_away}"
+            android:contentDescription="@{model.presenceStatus == ConsolidatedPresence.Online ? @string/content_description_contact_online : model.presenceStatus == ConsolidatedPresence.DoNotDisturb ? @string/telrei_status_on_a_call : @string/content_description_contact_away}"
             app:presenceIcon="@{model.presenceStatus}"
             app:layout_constraintEnd_toEndOf="@id/avatar"
             app:layout_constraintBottom_toBottomOf="@id/avatar" />

@@ -24,6 +24,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.WeakHashMap
 import org.json.JSONObject
 import org.linphone.LinphoneApplication.Companion.coreContext
 import org.linphone.core.Account
@@ -32,12 +33,15 @@ import org.linphone.core.Core
 import org.linphone.core.Friend
 import org.linphone.core.FriendList
 import org.linphone.core.GlobalState
+import org.linphone.core.RegistrationState
 import org.linphone.core.SubscribePolicy
 import org.linphone.core.tools.Log
 
 /**
- * The company directory: every extension of the client's own domain, shown in Contacts.
- * The app asks the Telrei server the account is connected to, right after it registers.
+ * The company directory: every extension of the client's own domain, shown in Contacts,
+ * with a light that says who is connected and who is on a call.
+ * The app asks the Telrei server the account is connected to, right after it registers,
+ * and then about once a minute, only while the app is open on the screen.
  * The password is never sent, only a one time SHA-256 made from it (same as the Windows app).
  */
 object TelreiDirectory {
@@ -46,11 +50,27 @@ object TelreiDirectory {
     private const val LIST_NAME = "Telrei directory"
     private const val PATH = "/app/telrei_directory/directory.php"
     private const val MIN_SECONDS_BETWEEN_LOADS = 600L
+    private const val MIN_SECONDS_WHILE_OPEN = 20L
 
     private const val FIRST_RETRY_MS = 30000L
     private const val MAX_RETRIES = 6
 
+    private const val REF_KEY = "telrei-"
+    private const val STATUS_TOO_OLD_MS = 180000L
+
     private val lastTries = hashMapOf<String, Long>()
+
+    /** What the light next to a contact shows. */
+    enum class Status { OFFLINE, ONLINE, RINGING, ON_A_CALL }
+
+    // All of these are only used on the core thread, except models (locked)
+    private val statuses = hashMapOf<String, Status>()
+    private val statusTimes = hashMapOf<String, Long>()
+    private val refreshSeconds = hashMapOf<String, Long>()
+    private val nextRefresh = hashMapOf<String, Int>()
+    private val models = WeakHashMap<Any, () -> Unit>()
+
+    private class Answer(val people: Map<String, String>, val statuses: Map<String, Status>?, val refresh: Long)
 
     private class Request(val key: String, val domain: String, val url: String)
 
@@ -58,31 +78,110 @@ object TelreiDirectory {
     @WorkerThread
     fun owns(friend: Friend): Boolean = friend.friendList?.displayName == LIST_NAME
 
+    /** The status of a company contact, or null when this contact isn't one or nothing is known. */
+    @WorkerThread
+    fun statusOf(friend: Friend): Status? {
+        val key = friend.refKey.orEmpty()
+        return if (key.startsWith(REF_KEY)) statuses[key.removePrefix(REF_KEY)] else null
+    }
+
+    fun isCompanyContact(friend: Friend): Boolean = friend.refKey.orEmpty().startsWith(REF_KEY)
+
+    /** The owner is only held weakly, there is nothing to unregister. The lambda must not hold it either. */
+    fun onStatusChanged(owner: Any, changed: () -> Unit) {
+        synchronized(models) { models[owner] = changed }
+    }
+
+    /** Call when the app comes back on the screen. */
+    @WorkerThread
+    fun onForeground(core: Core) {
+        if (core.globalState != GlobalState.On) return
+        for (account in core.accountList) {
+            val key = keyOf(account)
+            // Not signed in yet: onRegistered loads the list
+            if (account.state != RegistrationState.Ok || key !in lastTries) continue
+            forgetOldStatuses(domainOf(account))
+            load(core, account, 0)
+        }
+    }
+
+    /** Never show who was connected a long time ago. */
+    @WorkerThread
+    private fun forgetOldStatuses(domain: String) {
+        val time = statusTimes[domain] ?: return
+        if (System.currentTimeMillis() - time in 0..STATUS_TOO_OLD_MS) return
+        applyStatuses(domain, emptyMap())
+        statusTimes.remove(domain)
+    }
+
+    @WorkerThread
+    private fun applyStatuses(domain: String, received: Map<String, Status>) {
+        val before = statuses.filterKeys { it.endsWith("@$domain") }
+        val after = received.mapKeys { "${it.key}@$domain" }
+        statusTimes[domain] = System.currentTimeMillis()
+        if (before == after) return
+        statuses.keys.removeAll(before.keys)
+        statuses.putAll(after)
+        val toUpdate = synchronized(models) { models.values.toList() }
+        toUpdate.forEach { it.invoke() }
+    }
+
+    /** Asks again after the time the server wants, as long as the app is open on the screen. */
+    @WorkerThread
+    private fun scheduleRefresh(key: String) {
+        val turn = (nextRefresh[key] ?: 0) + 1
+        nextRefresh[key] = turn
+        if (!coreContext.isAppInForeground()) return
+        coreContext.postOnCoreThreadDelayed({ core ->
+            if (nextRefresh[key] == turn && coreContext.isAppInForeground() && core.globalState == GlobalState.On) {
+                val account = core.accountList.find { keyOf(it) == key }
+                if (account != null) {
+                    forgetOldStatuses(domainOf(account))
+                    if (account.state == RegistrationState.Ok) {
+                        load(core, account, 0)
+                    } else {
+                        scheduleRefresh(key)
+                    }
+                }
+            }
+        }, (refreshSeconds[key] ?: 60L) * 1000)
+    }
+
     /** Call when an account is registered. */
     @WorkerThread
     fun onRegistered(core: Core, account: Account) {
         val key = keyOf(account)
         val now = System.currentTimeMillis() / 1000
         val last = lastTries[key]
-        if (last != null && now - last in 0 until MIN_SECONDS_BETWEEN_LOADS) return
-        lastTries[key] = now
+        val minimum = if (coreContext.isAppInForeground()) MIN_SECONDS_WHILE_OPEN else MIN_SECONDS_BETWEEN_LOADS
+        if (last != null && now - last in 0 until minimum) return
         load(core, account, 0)
     }
 
     @WorkerThread
     private fun load(core: Core, account: Account, retries: Int) {
         val request = prepare(core, account) ?: return
+        lastTries[request.key] = System.currentTimeMillis() / 1000
+        // Any refresh that was waiting is replaced by this one
+        nextRefresh[request.key] = (nextRefresh[request.key] ?: 0) + 1
         Thread {
-            val people = download(request)
-            if (people != null) {
+            val answer = download(request)
+            if (answer != null) {
                 coreContext.postOnCoreThread { readyCore ->
-                    apply(readyCore, request.domain, people)
+                    refreshSeconds[request.key] = answer.refresh
+                    if (readyCore.globalState == GlobalState.On && readyCore.accountList.any { keyOf(it) == request.key }) {
+                        // First the lights, so new contacts start with the right one
+                        if (answer.statuses != null) applyStatuses(request.domain, answer.statuses)
+                        apply(readyCore, request.domain, answer.people)
+                        scheduleRefresh(request.key)
+                    }
                 }
             } else if (retries < MAX_RETRIES) {
                 // 30 seconds, then 1, 2, 4, 8 and 16 minutes
                 coreContext.postOnCoreThreadDelayed({ readyCore ->
                     val same = readyCore.accountList.find { keyOf(it) == request.key }
                     if (readyCore.globalState == GlobalState.On && same != null) {
+                        forgetOldStatuses(request.domain)
                         load(readyCore, same, retries + 1)
                     }
                 }, FIRST_RETRY_MS shl retries)
@@ -95,6 +194,7 @@ object TelreiDirectory {
     fun onAccountRemoved(core: Core) {
         val domains = core.accountList.map { domainOf(it) }
         lastTries.keys.removeAll { key -> key.substringAfter("@") !in domains }
+        statuses.keys.removeAll { key -> key.substringAfter("@") !in domains }
         val list = core.getFriendListByName(LIST_NAME) ?: return
         var changed = false
         for (friend in list.friends) {
@@ -162,9 +262,9 @@ object TelreiDirectory {
             .joinToString("") { "%02x".format(it) }
     }
 
-    /** Extension to name, or null when the server didn't give a usable answer. */
+    /** Null when the server didn't give a usable answer. */
     @WorkerThread
-    private fun download(request: Request): Map<String, String>? {
+    private fun download(request: Request): Answer? {
         var connection: HttpURLConnection? = null
         try {
             connection = URL(request.url).openConnection() as HttpURLConnection
@@ -179,7 +279,8 @@ object TelreiDirectory {
                 return null
             }
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val items = JSONObject(body).optJSONArray("items") ?: return null
+            val json = JSONObject(body)
+            val items = json.optJSONArray("items") ?: return null
             val people = linkedMapOf<String, String>()
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
@@ -187,8 +288,25 @@ object TelreiDirectory {
                 if (number.isEmpty()) continue
                 people[number] = item.optString("name").trim().ifEmpty { number }
             }
-            Log.i("$TAG Loaded [${people.size}] contacts for [${request.key}]")
-            return people
+            // Missing when the phone system couldn't be asked: the lights then stay as they were
+            val presence = json.optJSONArray("presence")
+            var lights: MutableMap<String, Status>? = null
+            if (presence != null) {
+                lights = hashMapOf()
+                for (i in 0 until presence.length()) {
+                    val item = presence.optJSONObject(i) ?: continue
+                    val number = item.optString("number").trim()
+                    if (number.isEmpty()) continue
+                    lights[number] = when (item.optString("status")) {
+                        "online" -> Status.ONLINE
+                        "phone" -> Status.ON_A_CALL
+                        "ring" -> Status.RINGING
+                        else -> Status.OFFLINE
+                    }
+                }
+            }
+            Log.i("$TAG Loaded [${people.size}] contacts and [${lights?.size ?: 0}] lights for [${request.key}]")
+            return Answer(people, lights, json.optLong("refresh", 60L).coerceIn(30L, 3600L))
         } catch (e: Exception) {
             Log.w("$TAG Can't load contacts for [${request.key}]: ${e.javaClass.simpleName}")
             return null
@@ -230,7 +348,7 @@ object TelreiDirectory {
         for ((number, name) in missing) {
             val address = core.interpretUrl("sip:$number@$domain", false) ?: continue
             val friend = core.createFriend()
-            friend.refKey = "telrei-$number@$domain"
+            friend.refKey = "$REF_KEY$number@$domain"
             friend.name = name
             friend.isSubscribesEnabled = false
             friend.incSubscribePolicy = SubscribePolicy.SPDeny

@@ -20,6 +20,7 @@
 package org.linphone.ui.main.contacts.model
 
 import android.net.Uri
+import java.lang.ref.WeakReference
 import androidx.annotation.AnyThread
 import androidx.annotation.WorkerThread
 import androidx.lifecycle.MutableLiveData
@@ -34,6 +35,7 @@ import org.linphone.core.Friend
 import org.linphone.core.FriendListenerStub
 import org.linphone.core.SecurityLevel
 import org.linphone.core.tools.Log
+import org.linphone.telrei.TelreiDirectory
 import org.linphone.utils.AppUtils
 import org.linphone.utils.TimestampUtils
 import androidx.core.net.toUri
@@ -52,7 +54,7 @@ class ContactAvatarModel
 
     val isStored = friend.inList()
 
-    val isReadOnly = friend.isReadOnly || org.linphone.telrei.TelreiDirectory.owns(friend)
+    val isReadOnly = friend.isReadOnly || TelreiDirectory.owns(friend)
 
     val isNative = !friend.nativeUri.isNullOrEmpty()
 
@@ -85,6 +87,24 @@ class ContactAvatarModel
 
         update(address)
         refreshSortingName()
+
+        // Telrei: the light of a company contact comes with the company directory
+        if (TelreiDirectory.isCompanyContact(friend)) {
+            val self = WeakReference(this)
+            TelreiDirectory.onStatusChanged(this) { self.get()?.computeTelreiStatus() }
+        }
+    }
+
+    @WorkerThread
+    private fun computeTelreiStatus() {
+        val (presence, text) = when (TelreiDirectory.statusOf(friend)) {
+            TelreiDirectory.Status.ONLINE -> Pair(ConsolidatedPresence.Online, R.string.contact_presence_status_online)
+            TelreiDirectory.Status.ON_A_CALL -> Pair(ConsolidatedPresence.DoNotDisturb, R.string.telrei_status_on_a_call)
+            TelreiDirectory.Status.RINGING -> Pair(ConsolidatedPresence.DoNotDisturb, R.string.telrei_status_ringing)
+            else -> Pair(ConsolidatedPresence.Offline, null)
+        }
+        presenceStatus.postValue(presence)
+        lastPresenceInfo.postValue(if (text == null) "" else AppUtils.getString(text))
     }
 
     @AnyThread
@@ -216,6 +236,10 @@ class ContactAvatarModel
 
     @WorkerThread
     private fun computePresence(address: Address? = null) {
+        if (TelreiDirectory.isCompanyContact(friend)) {
+            computeTelreiStatus()
+            return
+        }
         val presence = if (address == null) {
             friend.consolidatedPresence
         } else {
